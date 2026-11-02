@@ -35,6 +35,9 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
     <meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#171513" media="(prefers-color-scheme: dark)">
     <title><?= e($listName) ?></title>
+    <link rel="icon" href="web/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="web/icon.png" type="image/png" sizes="256x256">
+    <link rel="apple-touch-icon" href="web/icon.png">
     <link rel="stylesheet" href="web/styles.css">
 </head>
 <body>
@@ -47,9 +50,6 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
             <div class="header-actions">
                 <button class="icon-btn" id="menuToggle" type="button" aria-label="Open menu" title="Open menu" aria-expanded="false" aria-controls="menuPopover">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>
-                </button>
-                <button class="icon-btn primary" id="addItem" type="button" aria-label="Add item" title="Add item">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
                 </button>
                 <div class="menu-popover" id="menuPopover">
                     <button type="button" id="clearChecked">

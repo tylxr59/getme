@@ -1,5 +1,4 @@
 const itemsList = document.getElementById('itemsList');
-        const addItemButton = document.getElementById('addItem');
         const menuToggle = document.getElementById('menuToggle');
         const menuPopover = document.getElementById('menuPopover');
         const toast = document.getElementById('toast');
@@ -164,7 +163,6 @@ const itemsList = document.getElementById('itemsList');
             startEditing(item);
         }
 
-        addItemButton.addEventListener('click', openNewItem);
         document.getElementById('addRow').addEventListener('click', openNewItem);
 
         itemsList.addEventListener('change', async event => {
