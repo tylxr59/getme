@@ -7,8 +7,9 @@
 //	getme version                    print the version
 //
 // Configuration is optional: GETME_ADDR (default :8080) and GETME_DATA_DIR
-// (default ./data; /data in the Docker image). Everything else is set in the
-// browser.
+// (default ./data; /data in the Docker image). Started as root, getme runs as
+// the data directory's owner, or as PUID/PGID when set. Everything else is
+// set in the browser.
 package main
 
 import (
@@ -39,6 +40,13 @@ func main() {
 		cmd = os.Args[1]
 	}
 	var err error
+	switch cmd {
+	case "serve", "users", "reset-password":
+		if err := dropPrivileges(env("GETME_DATA_DIR", "data")); err != nil {
+			fmt.Fprintln(os.Stderr, "getme:", err)
+			os.Exit(1)
+		}
+	}
 	switch cmd {
 	case "serve":
 		err = serve()
@@ -74,7 +82,8 @@ func serve() error {
 	addr := env("GETME_ADDR", ":8080")
 	st, err := store.Open(dbPath())
 	if err != nil {
-		return fmt.Errorf("open database %s: %w", dbPath(), err)
+		return fmt.Errorf("open database %s as user %d:%d: %w\n"+
+			"Make the data folder writable by that user, or set PUID and PGID to its owner", dbPath(), os.Getuid(), os.Getgid(), err)
 	}
 	defer st.Close()
 	srv, err := server.New(st, version)
