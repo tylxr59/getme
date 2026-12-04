@@ -5,33 +5,33 @@
 <h1 align="center">getme</h1>
 
 <p align="center">
-  A dead-simple, self-hosted list app. One PHP app, one SQLite file, no accounts.
+  A dead-simple, self-hosted shared list. One small container, one SQLite file.
 </p>
 
 <p align="center">
   <a href="https://github.com/tylxr59/getme/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/tylxr59/getme/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/tylxr59/getme/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/tylxr59/getme?display_name=tag&sort=semver"></a>
-  <a href="#-requirements"><img alt="PHP 7.4+" src="https://img.shields.io/badge/PHP-7.4%2B-777bb4?logo=php&logoColor=white"></a>
+  <a href="#-quick-start"><img alt="Docker image" src="https://img.shields.io/badge/docker-ghcr.io%2Ftylxr59%2Fgetme-2496ed?logo=docker&logoColor=white"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-97ca00"></a>
 </p>
 
 <p align="center">
   <a href="#-features">Features</a> ·
   <a href="#-quick-start">Quick start</a> ·
-  <a href="#-api">API</a> ·
-  <a href="#-security">Security</a>
+  <a href="#-upgrading-from-getme-2">Upgrading</a> ·
+  <a href="#-accounts-and-api-tokens">Accounts</a> ·
+  <a href="docs/api.md">API</a>
 </p>
 
 ---
 
-getme is a dead-simple, self-hosted list app: a small PHP backend and one SQLite database. Anyone with the URL can use it.
-
-Because sometimes you just need a list that:
+getme is a self-hosted list for groceries, errands, or anything else, shared by
+the people you live with. Because sometimes you just need a list that:
 
 - Works on any device with a browser
-- Doesn't require an account
+- Everyone in the house can add to
 - Doesn't track you
-- Runs on practically anything with PHP
+- Runs anywhere Docker does, including a Raspberry Pi
 
 <p align="center">
   <picture>
@@ -51,154 +51,185 @@ Because sometimes you just need a list that:
 | ✅ **Check off items**  | Checked items move to a Done section, and a progress bar shows how far along you are.                     |
 | ↕️ **Drag to reorder**  | Drag with a mouse, or press and hold on a phone so a swipe still scrolls.                                 |
 | 🗑️ **Quick delete**     | Hover and click the trash can, or swipe left on a phone.                                                  |
+| 👥 **Accounts**         | Everyone signs in with their own account, or leave the list open to anyone with the link.                 |
+| 🔑 **API tokens**       | Connect apps and scripts with revocable tokens. Their changes are credited to you.                        |
+| 🧙 **Setup wizard**     | Name the list and create accounts in the browser. No config files or environment variables.               |
 | 🌗 **Dark mode**        | Follows your system theme.                                                                                |
 | 🔄 **Always current**   | Refreshes when you return to the tab.                                                                     |
 | 📋 **Copy as Markdown** | Paste your list anywhere.                                                                                 |
-| 🔌 **Open JSON API**    | Integrate other apps, scripts, or automations.                                                            |
 | ⌚ **Pebble app**       | Check and add items from your wrist with [getme for Pebble](https://github.com/tylxr59/getme-for-pebble). |
-
-## 📋 Requirements
-
-- PHP 7.4+ with PDO SQLite extension
-- A web server (Apache, Nginx, etc.)
 
 ## 🚀 Quick start
 
-1. Download the latest `getme-<version>.zip` from [GitHub Releases](https://github.com/tylxr59/getme/releases/latest), or clone this repo (**Code → Download ZIP** works too).
-2. Upload `index.php`, `server/`, and `web/` together to a PHP-enabled web server
-3. Make sure the directory is writable (for the SQLite database)
-4. Open it in your browser
-
-The SQLite database (`getme.db`) is created automatically on first run.
-
-To rename the list, edit `$listName` near the top of `index.php`. To move the database outside the web directory, set `GETME_DATABASE` or edit `$databasePath`.
-
-## 🔌 API
-
-External apps can use the same URL as the web app as a JSON API. The API is unauthenticated; anyone who can reach the URL can read and change the list.
-
-getme for Pebble uses this API to fetch the list, add items, toggle checked state, and clear checked items.
-
-All requests are `POST` with `Content-Type: application/json`. CORS preflight requests are supported for browser-like clients.
-
-Fetch the current list:
-
 ```bash
-curl -X POST https://your-server/getme/ \
-  -H "Content-Type: application/json" \
-  -d '{"action": "fetch"}'
+docker run -d --name getme --restart unless-stopped \
+  -p 8080:8080 -v getme-data:/data \
+  ghcr.io/tylxr59/getme:3
 ```
 
-Response:
+Open `http://your-server:8080` and the setup wizard walks you through the rest:
 
-```json
-{
-  "success": true,
-  "items": [{ "id": 1, "name": "Milk", "checked": 0, "position": 1 }]
-}
+1. **Name your list.**
+2. **Choose who can use it:** people with an account (you become the admin),
+   or anyone with the link.
+3. **Optionally create a token** for getme for Pebble.
+
+Or with Docker Compose, using the [`compose.yaml`](compose.yaml) in this repo:
+
+```yaml
+services:
+  getme:
+    image: ghcr.io/tylxr59/getme:3
+    container_name: getme
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - getme-data:/data
+
+volumes:
+  getme-data:
 ```
 
-Add an item. The older `add_item` action is still accepted as an alias for `add`.
+Images are published for `amd64`, `arm64`, and `arm/v7`. The `3` tag follows
+the latest 3.x release. Pin a version like `3.0.0` if you prefer.
 
-Clients may include a unique `request_id` with an add request. Retrying with the same ID returns the original item, which helps when a slow connection drops the response after the item was saved.
+### Configuration
+
+None is required. Two optional environment variables exist:
+
+| Variable         | Default | Purpose                                   |
+| ---------------- | ------- | ----------------------------------------- |
+| `GETME_ADDR`     | `:8080` | Address and port to listen on             |
+| `GETME_DATA_DIR` | `/data` | Where `getme.db` lives (`./data` outside Docker) |
+
+The container runs as a non-root user (UID 65532). With a named volume, as
+above, this just works. If you bind-mount a host directory, make it writable
+for that user, or run the container as your own user:
+`--user "$(id -u):$(id -g)"`.
+
+### Without Docker
+
+Each [release](https://github.com/tylxr59/getme/releases/latest) includes
+single-file binaries for Linux (amd64, arm64, arm), macOS, and Windows:
 
 ```bash
-curl -X POST https://your-server/getme/ \
-  -H "Content-Type: application/json" \
-  -d '{"action": "add", "name": "Milk", "request_id": "example-unique-id"}'
+./getme   # serves on :8080 and stores data in ./data
 ```
 
-Edit an item:
+## ⬆️ Upgrading from getme 2
+
+getme 3 replaces the PHP app with a container. Your list comes along:
+
+1. Back up `getme.db` from your getme 2 folder, or from your `GETME_DATABASE`
+   path.
+2. Put it in getme 3's data directory as `getme.db`. With a named volume:
+
+   ```bash
+   docker run --rm -v getme-data:/data -v "$PWD":/from alpine \
+     sh -c 'cp /from/getme.db /data/getme.db && chown 65532:65532 /data/getme.db'
+   ```
+
+3. Start getme 3 and run the setup wizard. Your items, their order, and their
+   checked state are kept.
+
+Things to know:
+
+- **The API changed.** getme 3 moves to `/api` endpoints and uses tokens when
+  sign-in is on. See [changes from getme 2](docs/api.md#changes-from-getme-2).
+- **getme for Pebble** needs a release that supports getme 3.
+- **Still need the PHP version?** Use the
+  [getme 2.2.0 release](https://github.com/tylxr59/getme/releases/tag/v2.2.0).
+  It's no longer maintained.
+
+## 👥 Accounts and API tokens
+
+**Accounts.** When sign-in is on, everyone shares one list but signs in with
+their own username and password. The account created in the setup wizard is an
+admin. Admins add people in **Settings → People**, which gives each new person
+a temporary password to change after signing in. Admins can also reset
+passwords, make other admins, rename the list, and remove people.
+
+**Open list.** If you chose "Anyone with the link", there are no accounts and
+anyone who can reach getme can use it, just like getme 2. You can turn on
+sign-in later in Settings by creating an admin account. An admin can also turn
+it off again, which deletes all accounts and tokens.
+
+**API tokens.** Each person can create tokens in **Settings → API tokens** for
+getme for Pebble, iOS Shortcuts, Home Assistant, or their own scripts. A token
+acts as the person who created it. Items it adds show who added them, like
+"alice via Pebble". Tokens are shown once, and revoking one cuts off that app
+immediately. Admins can see and revoke anyone's tokens.
 
 ```bash
-curl -X POST https://your-server/getme/ \
-  -H "Content-Type: application/json" \
-  -d '{"action": "edit", "id": 1, "name": "Oat milk"}'
+curl -X POST https://your-server/api/items \
+  -H "Authorization: Bearer getme_..." \
+  -d '{"name": "Milk"}'
 ```
 
-Toggle an item:
+See the [API documentation](docs/api.md) for every endpoint, plus the sync
+endpoint that offline-capable apps should use.
+
+### Forgot your password?
+
+Ask an admin to reset it in Settings. If you're the only admin, reset it from
+the server:
 
 ```bash
-curl -X POST https://your-server/getme/ \
-  -H "Content-Type: application/json" \
-  -d '{"action": "toggle", "id": 1, "checked": 1}'
-```
-
-Reorder items:
-
-```bash
-curl -X POST https://your-server/getme/ \
-  -H "Content-Type: application/json" \
-  -d '{"action": "reorder", "items": [2, 1, 3]}'
-```
-
-Delete an item:
-
-```bash
-curl -X POST https://your-server/getme/ \
-  -H "Content-Type: application/json" \
-  -d '{"action": "delete", "id": 1}'
-```
-
-Clear checked items:
-
-```bash
-curl -X POST https://your-server/getme/ \
-  -H "Content-Type: application/json" \
-  -d '{"action": "clear_checked"}'
-```
-
-Clear all items:
-
-```bash
-curl -X POST https://your-server/getme/ \
-  -H "Content-Type: application/json" \
-  -d '{"action": "clear_all"}'
+docker exec getme getme users                     # list accounts
+docker exec getme getme reset-password <username> # prints a temporary password
 ```
 
 ## 🔐 Security
 
-This is intentionally unauthenticated. Anyone who can reach the URL can add, edit, reorder, check, and delete items.
-
-If you leave the default database path in place, configure your web server not to serve `getme.db` directly. A safer option is to set `$databasePath` to a location outside the web root.
+- Passwords are hashed with bcrypt. Session cookies and API tokens are random
+  256-bit secrets, and only their hashes are stored.
+- Repeated failed sign-ins from one address are locked out for increasing
+  periods.
+- Requests from other websites can't change your list, even an open one,
+  through a visitor's browser.
+- Serve getme over HTTPS if it's reachable from the internet. Put it behind a
+  reverse proxy such as Caddy, Traefik, or nginx. getme marks its cookie
+  `Secure` when the proxy sends `X-Forwarded-Proto: https`. Subpaths like
+  `https://example.com/getme/` work if the proxy strips the prefix.
+- An open list is open to anyone who can reach it. Keep open lists on your
+  home network or VPN.
 
 ## 🩺 Troubleshooting
 
-| Symptom                                               | Fix                                                                                                                                                       |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Errors on first load, or changes don't save           | PHP needs write access to the directory holding `getme.db` (or the `GETME_DATABASE` path).                                                                |
-| `getme.db` can be downloaded from the web             | Block it in your web server config, or move the database outside the web root. See [Security](#-security).                                                |
-| A page is missing styles or features after an upgrade | Upload `index.php`, `server/`, and `web/` together so they match.                                                                                         |
-| getme for Pebble can't connect                        | Check the URL loads from your phone's browser, then see the [Pebble app's troubleshooting](https://github.com/tylxr59/getme-for-pebble#-troubleshooting). |
+| Symptom                                    | Fix                                                                                                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Container exits with `permission denied`   | The data directory isn't writable by UID 65532. Use a named volume, `chown` the directory, or add `--user "$(id -u):$(id -g)"`.                            |
+| Signed out after every restart or change   | Sessions are stored in `getme.db`, so check that `/data` is a persistent volume.                                                                          |
+| Locked out of the only admin account       | `docker exec getme getme reset-password <username>`                                                                                                       |
+| An app gets `401 unauthorized`             | Its token was revoked or its owner was removed. Create a new token in Settings.                                                                           |
+| getme for Pebble can't connect             | Check the URL loads from your phone's browser, then see the [Pebble app's troubleshooting](https://github.com/tylxr59/getme-for-pebble#-troubleshooting). |
 
 ## 👋 Development
 
-The API, list service, web client state, and presentation live in separate modules.
-See [architecture and migration](docs/architecture.md) and the [versioned sync API](docs/api.md).
-The versioned API provides atomic batches, revision conflict detection, and durable
-operation deduplication. Existing unversioned clients remain supported.
-
-To run it locally:
+getme is a Go module with no CGO. The browser code is plain JavaScript with no
+build step. See [architecture](docs/architecture.md) and the
+[API](docs/api.md).
 
 ```bash
-php -S 127.0.0.1:8000
+go run ./cmd/getme                 # http://localhost:8080, data in ./data
+go test -race ./...                # server tests
+node --test tests/web.test.js      # browser client tests
+docker build -t getme .            # container image
 ```
 
-Run checks with PHP CLI (PDO SQLite), Node, and Python:
-
-```bash
-php tests/api.php
-node --test tests/web.test.js
-python3 tests/http_integration.py
-```
-
-The HTTP test starts a loopback-only PHP server with a temporary database.
-
-CI runs these checks on PHP 7.4 and 8.4 for every push and pull request. Bug reports and contributions are welcome through [GitHub Issues](https://github.com/tylxr59/getme/issues).
+CI runs these checks and a multi-arch image build for every push and pull
+request. Bug reports and contributions are welcome through
+[GitHub Issues](https://github.com/tylxr59/getme/issues).
 
 ## 📦 Releases
 
-Push a `v<version>` tag. The [release workflow](.github/workflows/release.yml) runs the tests, packages `index.php`, `server/`, `web/`, and the license as `getme-<version>.zip`, and publishes it to [GitHub Releases](https://github.com/tylxr59/getme/releases) with generated release notes.
+Push a `v<version>` tag. The [release workflow](.github/workflows/release.yml)
+runs the tests, then:
+
+- Publishes multi-arch images to `ghcr.io/tylxr59/getme` with tags for the
+  version, the minor version, and the major version.
+- Attaches standalone binaries to a GitHub release with generated notes.
 
 ## 📃 License
 

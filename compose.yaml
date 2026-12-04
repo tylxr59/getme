@@ -1,0 +1,12 @@
+services:
+  getme:
+    image: ghcr.io/tylxr59/getme:3
+    container_name: getme
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - getme-data:/data
+
+volumes:
+  getme-data:
