@@ -101,17 +101,67 @@ the latest 3.x release. Pin a version like `3.0.0` if you prefer.
 
 ### Configuration
 
-None is required. Two optional environment variables exist:
+None is required. A few optional environment variables exist:
 
-| Variable         | Default | Purpose                                   |
-| ---------------- | ------- | ----------------------------------------- |
-| `GETME_ADDR`     | `:8080` | Address and port to listen on             |
-| `GETME_DATA_DIR` | `/data` | Where `getme.db` lives (`./data` outside Docker) |
+| Variable          | Default        | Purpose                                                   |
+| ----------------- | -------------- | --------------------------------------------------------- |
+| `GETME_ADDR`      | `:8080`        | Address and port to listen on                             |
+| `GETME_DATA_DIR`  | `/data`        | Where `getme.db` lives (`./data` outside Docker)          |
+| `PUID` / `PGID`   | data folder's owner | User and group to run as                             |
 
-The container runs as a non-root user (UID 65532). With a named volume, as
-above, this just works. If you bind-mount a host directory, make it writable
-for that user, or run the container as your own user:
-`--user "$(id -u):$(id -g)"`.
+getme runs as whoever owns its data folder, so bind mounts work without
+`chown`. With a named volume, as above, that's an unprivileged user
+(UID 65532). The container starts as root only to check the folder, then
+switches users before opening anything. Set `PUID` and `PGID` to pick the user
+yourself. Passing `--user` also works.
+
+### Unraid
+
+**From the template.** Download it to Unraid's user templates folder from
+the Unraid terminal (**>_** in the top bar):
+
+```bash
+wget -O /boot/config/plugins/dockerMan/templates-user/my-getme.xml \
+  https://raw.githubusercontent.com/tylxr59/getme/main/unraid/getme.xml
+```
+
+Then go to **Docker → Add Container**, choose **getme** under **Template**,
+and click **Apply**.
+
+**By hand.** Go to **Docker → Add Container** and fill in:
+
+| Field | Value |
+| --- | --- |
+| Name | `getme` |
+| Repository | `ghcr.io/tylxr59/getme:3` |
+| Network Type | `bridge` |
+| WebUI (Advanced View) | `http://[IP]:[PORT:8080]/` |
+| Icon URL (Advanced View) | `https://raw.githubusercontent.com/tylxr59/getme/main/web/static/icon.png` |
+
+Then use **Add another Path, Port, Variable, Label or Device** twice:
+
+| Config Type | Name | Container value | Host value |
+| --- | --- | --- | --- |
+| Port | WebUI port | `8080` | `8080`, or any free port |
+| Path | Data | `/data` | `/mnt/user/appdata/getme` |
+
+Click **Apply**, then open the WebUI from the container's menu to run the
+setup wizard.
+
+No variables are needed. getme runs as `nobody:users` (99:100), the owner of
+its appdata folder, like your other containers. To run it as someone else,
+add `PUID` and `PGID` variables.
+
+Your list lives in `/mnt/user/appdata/getme/getme.db`, so Unraid's appdata
+backup covers it. To update, use **Check for Updates** on the Docker tab: the
+`3` tag follows every 3.x release.
+
+If you forget your password, run this in the Unraid terminal. The container
+has no shell, so its **Console** option won't open.
+
+```bash
+docker exec getme getme reset-password <username>
+```
 
 ### Without Docker
 
@@ -205,7 +255,7 @@ docker exec getme getme reset-password <username> # prints a temporary password
 
 | Symptom                                    | Fix                                                                                                                                                       |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Container exits with `permission denied`   | The data directory isn't writable by UID 65532. Use a named volume, `chown` the directory, or add `--user "$(id -u):$(id -g)"`.                            |
+| `unable to open database file (14)`        | getme can't write to its data folder. Update to 3.0.1 or later, which runs as the folder's owner. On a read-only or network share, set `PUID`/`PGID` to a user who can write there. |
 | Signed out after every restart or change   | Sessions are stored in `getme.db`, so check that `/data` is a persistent volume.                                                                          |
 | Locked out of the only admin account       | `docker exec getme getme reset-password <username>`                                                                                                       |
 | An app gets `401 unauthorized`             | Its token was revoked or its owner was removed. Create a new token in Settings.                                                                           |
