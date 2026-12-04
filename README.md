@@ -69,7 +69,7 @@ the people you live with. Because sometimes you just need a list that:
 ```bash
 docker run -d --name getme --restart unless-stopped \
   -p 8080:8080 -v getme-data:/data \
-  ghcr.io/tylxr59/getme:3
+  ghcr.io/tylxr59/getme:latest
 ```
 
 Open `http://your-server:8080` and the setup wizard walks you through the rest:
@@ -84,7 +84,7 @@ Or with Docker Compose, using the [`compose.yaml`](compose.yaml) in this repo:
 ```yaml
 services:
   getme:
-    image: ghcr.io/tylxr59/getme:3
+    image: ghcr.io/tylxr59/getme:latest
     container_name: getme
     restart: unless-stopped
     ports:
@@ -96,8 +96,8 @@ volumes:
   getme-data:
 ```
 
-Images are published for `amd64`, `arm64`, and `arm/v7`. The `3` tag follows
-the latest 3.x release. Pin a version like `3.0.0` if you prefer.
+Images are published for `amd64`, `arm64`, and `arm/v7`. The `latest` tag
+follows the newest release. Pin a version like `3` or `3.0.1` if you prefer.
 
 ### Configuration
 
@@ -133,7 +133,7 @@ and click **Apply**.
 | Field | Value |
 | --- | --- |
 | Name | `getme` |
-| Repository | `ghcr.io/tylxr59/getme:3` |
+| Repository | `ghcr.io/tylxr59/getme:latest` |
 | Network Type | `bridge` |
 | WebUI (Advanced View) | `http://[IP]:[PORT:8080]/` |
 | Icon URL (Advanced View) | `https://raw.githubusercontent.com/tylxr59/getme/main/web/static/icon.png` |
@@ -284,7 +284,7 @@ Push a `v<version>` tag. The [release workflow](.github/workflows/release.yml)
 runs the tests, then:
 
 - Publishes multi-arch images to `ghcr.io/tylxr59/getme` with tags for the
-  version, the minor version, and the major version.
+  version, the minor version, the major version, and `latest`.
 - Attaches standalone binaries to a GitHub release with generated notes.
 
 ## 📃 License

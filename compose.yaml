@@ -1,6 +1,6 @@
 services:
   getme:
-    image: ghcr.io/tylxr59/getme:3
+    image: ghcr.io/tylxr59/getme:latest
     container_name: getme
     restart: unless-stopped
     ports:
