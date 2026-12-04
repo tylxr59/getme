@@ -1,14 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const Client = require('../web/api-client');
-const ListState = require('../web/list-state');
+const Client = require('../web/static/api-client');
+const ListState = require('../web/static/list-state');
 
 test('ambiguous network failure retries identical envelope', async () => {
     const bodies = [];
     global.fetch = async (url, options) => {
         bodies.push(options.body);
         if (bodies.length === 1) throw new Error('Disconnected after save');
-        return { ok: true, json: async () => ({ version: 1, success: true, revision: 2,
+        return { ok: true, json: async () => ({ revision: 2,
             results: [{ id: 'stable', item_id: 7 }], items: [{ id: 7, name: 'Milk' }] }) };
     };
     const client = new Client('', { revision: 1, items: [] });
@@ -20,13 +20,13 @@ test('ambiguous network failure retries identical envelope', async () => {
 test('conflict refreshes baseline without replaying rejected change', async () => {
     const bodies = [];
     global.fetch = async (url, options) => {
-        const body = JSON.parse(options.body); bodies.push(body);
-        if (body.action === 'apply') return { ok: false, status: 409, json: async () => ({ success: false, code: 'conflict', error: 'Changed' }) };
-        return { ok: true, json: async () => ({ success: true, version: 1, revision: 4, items: [] }) };
+        bodies.push(`${options.method} ${url}`);
+        if (options.method === 'POST') return { ok: false, status: 409, json: async () => ({ error: { code: 'conflict', message: 'Changed' } }) };
+        return { ok: true, json: async () => ({ revision: 4, items: [] }) };
     };
     const client = new Client('', { revision: 1, items: [] });
     await assert.rejects(client.action('delete', { id: 7 }), /Changed/);
-    assert.deepEqual(bodies.map(body => body.action), ['apply', 'read']);
+    assert.deepEqual(bodies, ['POST api/list/operations', 'GET api/list']);
     assert.equal(client.snapshot.revision, 4);
 });
 
@@ -34,11 +34,20 @@ test('clear captures specific checked items from confirmed snapshot', async () =
     let sent;
     global.fetch = async (url, options) => {
         sent = JSON.parse(options.body);
-        return { ok: true, json: async () => ({ success: true, version: 1, revision: 2, results: [], items: [] }) };
+        return { ok: true, json: async () => ({ revision: 2, results: [], items: [] }) };
     };
-    const client = new Client('', { revision: 1, items: [{ id: 1, checked: 1 }, { id: 2, checked: 0 }] });
+    const client = new Client('', { revision: 1, items: [{ id: 1, checked: true }, { id: 2, checked: false }] });
     await client.action('clear_checked');
     assert.deepEqual(sent.operations[0].item_ids, [1]);
+    assert.equal(sent.revision, 1);
+});
+
+test('unauthorized is definitive and not retried', async () => {
+    let calls = 0;
+    global.fetch = async () => { calls++; return { ok: false, status: 401, json: async () => ({ error: { code: 'unauthorized', message: 'Sign in' } }) }; };
+    const client = new Client('', { revision: 1, items: [] });
+    await assert.rejects(client.action('fetch'), error => error.code === 'unauthorized');
+    assert.equal(calls, 1);
 });
 
 test('writes remain ordered after a failure and refresh guard stays active', async () => {

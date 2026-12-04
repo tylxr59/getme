@@ -1,0 +1,99 @@
+{{define "title"}}Set up getme{{end}}
+{{define "content"}}
+<main class="app page narrow">
+    <header class="page-head">
+        <img class="page-logo" src="static/favicon.svg?v={{.Version}}" alt="" width="56" height="56">
+        {{- if .Done}}
+        <h1><span class="title-mark">You're all set</span></h1>
+        <p class="summary">{{.Name}} is ready to use.</p>
+        {{- else}}
+        <h1><span class="title-mark">Welcome to getme</span></h1>
+        <p class="summary">Answer three quick questions and your list is ready.</p>
+        {{- end}}
+    </header>
+
+    {{- if .Done}}
+    <section class="panel">
+        {{- with .Token}}
+        <h2>Your Pebble token</h2>
+        <p class="help">In getme for Pebble's settings, enter this page's address and this token. It's only shown once, but you can create more tokens in Settings.</p>
+        <div class="token"><code id="token">{{.}}</code><button class="btn" type="button" data-copy="token">Copy</button></div>
+        {{- end}}
+        {{- if .Protect}}
+        <p class="help">This browser stays signed in. To share the list, add people in Settings.</p>
+        {{- else}}
+        <p class="help">Anyone with the link can use your list. You can add a password any time in Settings.</p>
+        {{- end}}
+        <a class="btn primary wide" href="./">Open your list</a>
+    </section>
+    {{- else}}
+    <form class="panel wizard" method="post" action="setup" data-start="{{.Step}}" novalidate>
+        <ol class="steps" aria-hidden="true">
+            <li data-step="1">Name</li>
+            <li data-step="2">Privacy</li>
+            <li data-step="3">Apps</li>
+        </ol>
+        {{- with .Error}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+
+        <fieldset class="step" data-step="1">
+            <legend>What's this list for?</legend>
+            <label class="field">
+                <span>List name</span>
+                <input name="name" value="{{.Name}}" maxlength="40" required autocomplete="off" autocapitalize="words">
+            </label>
+            <p class="help">It's the title at the top of the page, like Groceries or Hardware store.</p>
+            {{- if .Existing}}
+            <p class="help">Found {{.Existing}} item{{if ne .Existing 1}}s{{end}} from an earlier version of getme. They'll still be on your list.</p>
+            {{- end}}
+        </fieldset>
+
+        <fieldset class="step" data-step="2">
+            <legend>Who can use it?</legend>
+            <label class="choice">
+                <input type="radio" name="protect" value="password"{{if .Protect}} checked{{end}}>
+                <span><strong>People with an account</strong><small>Everyone signs in with their own username and password. Recommended if getme can be reached from the internet.</small></span>
+            </label>
+            <div class="reveal" data-when="password">
+                <p class="help">Create your account first. You'll be the admin, and you can add everyone else in Settings.</p>
+                <label class="field">
+                    <span>Username</span>
+                    <input name="username" value="{{.Username}}" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,31}" autocomplete="username" autocapitalize="none" spellcheck="false">
+                </label>
+                <label class="field">
+                    <span>Password</span>
+                    <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72">
+                </label>
+                <label class="field">
+                    <span>Confirm password</span>
+                    <input type="password" name="confirm" autocomplete="new-password" minlength="8" maxlength="72">
+                </label>
+            </div>
+            <label class="choice">
+                <input type="radio" name="protect" value="open"{{if not .Protect}} checked{{end}}>
+                <span><strong>Anyone with the link</strong><small>No sign-in, like getme 2. Best kept to your home network. You can turn sign-in on later.</small></span>
+            </label>
+        </fieldset>
+
+        <fieldset class="step" data-step="3">
+            <legend>Using getme for Pebble?</legend>
+            <div class="reveal" data-when="password">
+                <label class="choice">
+                    <input type="checkbox" name="pebble"{{if .Pebble}} checked{{end}}>
+                    <span><strong>Create an API token for it</strong><small>Apps and scripts use a token instead of your password. You can create more or revoke them in Settings.</small></span>
+                </label>
+            </div>
+            <p class="help reveal" data-when="open">Your list is open, so apps connect with just its address. If you turn on sign-in later, create a token for them in Settings.</p>
+        </fieldset>
+
+        <div class="wizard-nav">
+            <button class="btn" type="button" data-back>Back</button>
+            <button class="btn primary" type="button" data-next>Next</button>
+            <button class="btn primary" type="submit" data-finish>Finish setup</button>
+        </div>
+    </form>
+    {{- end}}
+</main>
+{{end}}
+{{define "scripts"}}
+    <script src="static/pages.js?v={{.Version}}"></script>
+{{end}}

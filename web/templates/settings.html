@@ -1,0 +1,186 @@
+{{define "title"}}Settings · {{.Name}}{{end}}
+{{define "content"}}
+<main class="app page">
+    <header class="page-head left">
+        <a class="back-link" href="./">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 6l-6 6 6 6"/></svg>
+            {{.Name}}
+        </a>
+        <h1><span class="title-mark">Settings</span></h1>
+        {{- with .Me}}
+        <p class="summary">Signed in as <strong>{{.Username}}</strong>{{if .Admin}} · admin{{end}}</p>
+        {{- end}}
+    </header>
+    {{- with .Notice}}
+    <p class="notice" role="status">{{.}}</p>
+    {{- end}}
+
+    {{- if .CanRename}}
+    <section class="panel">
+        <h2>List</h2>
+        <form method="post" action="settings" class="inline-form">
+            <input type="hidden" name="action" value="name">
+            <label class="field">
+                <span>Name</span>
+                <input name="name" value="{{.Name}}" maxlength="40" required autocomplete="off">
+            </label>
+            <button class="btn" type="submit">Save</button>
+        </form>
+        {{- with index .Errors "name"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+    </section>
+    {{- end}}
+
+    {{- if not .Protected}}
+    <section class="panel" id="signin">
+        <h2>Sign-in <span class="pill">Off</span></h2>
+        <p class="help">Right now anyone with the link can see and change your list. Turn on sign-in to give each person their own account. You'll be the admin.</p>
+        {{- with index .Errors "signin"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+        <form method="post" action="settings#signin" class="stack">
+            <input type="hidden" name="action" value="signin_on">
+            <label class="field"><span>Your username</span><input name="username" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+            <label class="field"><span>Password</span><input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+            <label class="field"><span>Confirm password</span><input type="password" name="confirm" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+            <button class="btn primary" type="submit">Turn on sign-in</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>API tokens</h2>
+        <p class="help">Your list is open, so apps like <a href="https://github.com/tylxr59/getme-for-pebble">getme for Pebble</a> connect with just its address. Once sign-in is on, each person can create tokens for their apps here.</p>
+    </section>
+    {{- else}}
+
+    <section class="panel" id="password">
+        <h2>Your password</h2>
+        <p class="help">Changing it signs you out of your other browsers. Your API tokens keep working.</p>
+        {{- with index .Errors "password"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+        <form method="post" action="settings#password" class="stack">
+            <input type="hidden" name="action" value="password_change">
+            <input type="hidden" name="username" value="{{.Me.Username}}" autocomplete="username">
+            <label class="field"><span>Current password</span><input type="password" name="current" autocomplete="current-password" required></label>
+            <label class="field"><span>New password</span><input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+            <label class="field"><span>Confirm new password</span><input type="password" name="confirm" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+            <button class="btn" type="submit">Change password</button>
+        </form>
+    </section>
+
+    <section class="panel" id="tokens">
+        <h2>API tokens</h2>
+        <p class="help">Apps like <a href="https://github.com/tylxr59/getme-for-pebble">getme for Pebble</a> and your own scripts use a token instead of your password. Changes they make are credited to you. See the <a href="https://github.com/tylxr59/getme/blob/main/docs/api.md">API documentation</a>.</p>
+        {{- with .NewToken}}
+        <div class="secret-callout" role="status">
+            <p><strong>Copy your new token now.</strong> You won't be able to see it again.</p>
+            <div class="token"><code id="newToken">{{.}}</code><button class="btn" type="button" data-copy="newToken">Copy</button></div>
+        </div>
+        {{- end}}
+        {{- if .Tokens}}
+        <ul class="row-list">
+            {{- range .Tokens}}
+            <li>
+                <div class="row-meta">
+                    <strong>{{.Name}}{{if $.Admin}}{{if ne .UserID $.Me.ID}} <span class="pill">{{.Username}}</span>{{end}}{{end}}</strong>
+                    <small>Ends in {{.Hint}} · created {{date .CreatedAt}} · {{with .LastUsedAt}}last used {{date .}}{{else}}never used{{end}}</small>
+                </div>
+                <form method="post" action="settings#tokens" data-confirm="Revoke “{{.Name}}”? Apps using it will stop working.">
+                    <input type="hidden" name="action" value="token_revoke">
+                    <input type="hidden" name="id" value="{{.ID}}">
+                    <button class="btn danger small" type="submit">Revoke</button>
+                </form>
+            </li>
+            {{- end}}
+        </ul>
+        {{- end}}
+        <form method="post" action="settings#tokens" class="inline-form">
+            <input type="hidden" name="action" value="token_create">
+            <label class="field">
+                <span>New token name</span>
+                <input name="token_name" maxlength="60" placeholder="Pebble, Shortcuts, Home Assistant…" autocomplete="off">
+            </label>
+            <button class="btn" type="submit">Create token</button>
+        </form>
+    </section>
+
+    {{- if .Admin}}
+    <section class="panel" id="people">
+        <h2>People</h2>
+        <p class="help">Everyone here shares this list. Admins can add people, reset passwords, rename the list, and revoke anyone's tokens.</p>
+        {{- with index .Errors "people"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+        {{- with .NewPassword}}
+        <div class="secret-callout" role="status">
+            <p><strong>{{if .Added}}Added {{.Username}}.{{else}}New password for {{.Username}}.{{end}}</strong> Send them this temporary password. They can change it in Settings after signing in. It won't be shown again.</p>
+            <div class="token"><code id="newPassword">{{.Password}}</code><button class="btn" type="button" data-copy="newPassword">Copy</button></div>
+        </div>
+        {{- end}}
+        <ul class="row-list">
+            {{- range .Users}}
+            <li>
+                <div class="row-meta">
+                    <strong>{{.Username}}{{if .Admin}} <span class="pill on">Admin</span>{{end}}{{if eq .ID $.Me.ID}} <span class="pill">You</span>{{end}}</strong>
+                    <small>Joined {{date .CreatedAt}}</small>
+                </div>
+                <details class="row-menu">
+                    <summary class="btn small">Manage</summary>
+                    <div class="row-actions">
+                        <form method="post" action="settings#people" data-confirm="Give {{.Username}} a new temporary password? They'll be signed out everywhere.">
+                            <input type="hidden" name="action" value="user_reset">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button class="btn small" type="submit">Reset password</button>
+                        </form>
+                        {{- if ne .ID $.Me.ID}}
+                        <form method="post" action="settings#people">
+                            <input type="hidden" name="action" value="user_admin">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            {{- if not .Admin}}<input type="hidden" name="admin" value="on">{{end}}
+                            <button class="btn small" type="submit">{{if .Admin}}Remove admin{{else}}Make admin{{end}}</button>
+                        </form>
+                        <form method="post" action="settings#people" data-confirm="Remove {{.Username}}? Their API tokens stop working.">
+                            <input type="hidden" name="action" value="user_remove">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <button class="btn danger small" type="submit">Remove</button>
+                        </form>
+                        {{- end}}
+                    </div>
+                </details>
+            </li>
+            {{- end}}
+        </ul>
+        <form method="post" action="settings#people" class="stack">
+            <input type="hidden" name="action" value="user_add">
+            <div class="inline-form">
+                <label class="field">
+                    <span>Add a person</span>
+                    <input name="username" maxlength="32" placeholder="Username" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+                </label>
+                <button class="btn" type="submit">Add</button>
+            </div>
+            <label class="check"><input type="checkbox" name="admin"> Make them an admin</label>
+        </form>
+    </section>
+
+    <section class="panel" id="signin">
+        <h2>Sign-in <span class="pill on">On</span></h2>
+        <details class="danger-zone"{{if index .Errors "signin_off"}} open{{end}}>
+            <summary>Turn off sign-in</summary>
+            <p class="help">This deletes every account and API token. Anyone with the link will be able to see and change your list.</p>
+            {{- with index .Errors "signin_off"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+            <form method="post" action="settings#signin" class="inline-form">
+                <input type="hidden" name="action" value="signin_off">
+                <input type="hidden" name="username" value="{{.Me.Username}}" autocomplete="username">
+                <label class="field"><span>Your password</span><input type="password" name="current" autocomplete="current-password" required></label>
+                <button class="btn danger" type="submit">Turn off</button>
+            </form>
+        </details>
+    </section>
+    {{- end}}
+
+    <form method="post" action="logout" class="signout">
+        <button class="btn wide" type="submit">Sign out</button>
+    </form>
+    {{- end}}
+
+    <p class="hint">getme {{.Version}} · <a href="https://github.com/tylxr59/getme/blob/main/docs/api.md">API documentation</a></p>
+</main>
+{{end}}
+{{define "scripts"}}
+    <script src="static/pages.js?v={{.Version}}"></script>
+{{end}}

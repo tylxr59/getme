@@ -29,12 +29,15 @@ const itemsList = document.getElementById('itemsList');
             menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         }
 
-        const syncClient = new GetmeClient('', window.getmeInitialSnapshot);
+        const initialSnapshot = JSON.parse(document.getElementById('initialSnapshot').textContent);
+        const syncClient = new GetmeClient('', initialSnapshot);
         async function api(action, payload = {}) {
             try {
                 return await syncClient.action(action, payload);
             } catch (error) {
                 if (error.code === 'conflict') refreshRequested = true;
+                // The session expired or the password changed elsewhere.
+                if (error.code === 'unauthorized') window.location.href = 'login';
                 throw error;
             }
         }
@@ -55,7 +58,7 @@ const itemsList = document.getElementById('itemsList');
         }
 
         function itemTemplate(item) {
-            const checked = Number(item.checked) === 1;
+            const checked = Boolean(item.checked);
             const disabled = item.id ? '' : ' disabled';
             return `
                 <input type="checkbox" class="item-checkbox" aria-label="Toggle item" ${checked ? 'checked' : ''}${disabled}>
@@ -66,9 +69,12 @@ const itemsList = document.getElementById('itemsList');
 
         function createItemElement(item) {
             const element = document.createElement('li');
-            element.className = 'item' + (Number(item.checked) === 1 ? ' checked' : '');
+            element.className = 'item' + (item.checked ? ' checked' : '');
             if (item.id) {
                 element.dataset.id = item.id;
+            }
+            if (item.added_by) {
+                element.title = `Added by ${item.added_by}`;
             }
             element.innerHTML = itemTemplate(item);
             setupDragAndDrop(element);

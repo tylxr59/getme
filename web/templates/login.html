@@ -1,0 +1,23 @@
+{{define "title"}}Sign in · {{.Name}}{{end}}
+{{define "content"}}
+<main class="app page narrow">
+    <header class="page-head">
+        <img class="page-logo" src="static/favicon.svg?v={{.Version}}" alt="" width="56" height="56">
+        <h1><span class="title-mark">{{.Name}}</span></h1>
+        <p class="summary">Sign in to see the list.</p>
+    </header>
+    <form class="panel" method="post" action="login">
+        {{with .Error}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+        <label class="field">
+            <span>Username</span>
+            <input name="username" value="{{.Username}}" autocomplete="username" autocapitalize="none" spellcheck="false" {{if not .Username}}autofocus {{end}}required>
+        </label>
+        <label class="field">
+            <span>Password</span>
+            <input type="password" name="password" autocomplete="current-password" {{if .Username}}autofocus {{end}}required>
+        </label>
+        <button class="btn primary wide" type="submit">Sign in</button>
+    </form>
+    <p class="hint">Forgot your password? Ask an admin to reset it, or on the server run <code>docker exec getme getme reset-password &lt;username&gt;</code>.</p>
+</main>
+{{end}}

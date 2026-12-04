@@ -11,28 +11,74 @@ jobs:
   test:
     uses: ./.github/workflows/ci.yml
 
-  release:
+  image:
     needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          push: true
+          build-args: VERSION=${{ steps.meta.outputs.version }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release:
+    needs: image
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v6
 
-      - name: Package
-        id: package
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Build binaries
         run: |
           version="${GITHUB_REF_NAME#v}"
-          mkdir -p "dist/getme"
-          cp -r index.php server web LICENSE README.md "dist/getme/"
-          (cd dist && zip -qr "getme-${version}.zip" getme)
-          echo "file=dist/getme-${version}.zip" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          for target in linux/amd64 linux/arm64 linux/arm darwin/arm64 windows/amd64; do
+            os="${target%/*}"; arch="${target#*/}"; ext=""
+            [ "$os" = windows ] && ext=".exe"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags "-s -w -X main.version=${version}" \
+              -o "dist/getme-${version}-${os}-${arch}${ext}" ./cmd/getme
+          done
+          (cd dist && sha256sum * > SHA256SUMS)
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "${{ steps.package.outputs.file }}" \
+          gh release create "$GITHUB_REF_NAME" dist/* \
             --title "getme ${GITHUB_REF_NAME#v}" \
             --verify-tag \
             --generate-notes
