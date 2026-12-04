@@ -192,7 +192,7 @@ Things to know:
 
 - **The API changed.** getme 3 moves to `/api` endpoints and uses tokens when
   sign-in is on. See [changes from getme 2](docs/api.md#changes-from-getme-2).
-- **getme for Pebble** needs a release that supports getme 3.
+- **getme for Pebble** needs [version 3.0.0 or later](https://github.com/tylxr59/getme-for-pebble/releases) and, if sign-in is on, an API token.
 - **Still need the PHP version?** It's archived, read-only, at
   [tylxr59/getme-legacy](https://github.com/tylxr59/getme-legacy), with the
   [2.2.0 download](https://github.com/tylxr59/getme-legacy/releases/tag/v2.2.0).

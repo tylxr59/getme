@@ -73,5 +73,5 @@ JSON data block, so it loads without a spinner under a strict
 [getme for Pebble](https://github.com/tylxr59/getme-for-pebble) keeps a durable
 outbox on the watch and immutable HTTP envelopes on the phone, and syncs
 through `POST /api/list/operations` with operation IDs and base revisions. See
-that repository for its design. Version 3 of the server needs a Pebble release
-that uses the `/api` endpoints and sends an API token.
+that repository for its design. getme 3 needs getme for Pebble 3.0.0 or later,
+which uses the `/api` endpoints and sends an API token.
