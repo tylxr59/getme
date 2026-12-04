@@ -117,9 +117,51 @@ yourself. Passing `--user` also works.
 
 ### Unraid
 
-Add a container with repository `ghcr.io/tylxr59/getme:3`, port `8080`, and a
-path mapping from `/data` to `/mnt/user/appdata/getme`. No variables are
-needed. getme runs as `nobody:users` (99:100) like the rest of your appdata.
+**From the template.** Download it to Unraid's user templates folder from
+the Unraid terminal (**>_** in the top bar):
+
+```bash
+wget -O /boot/config/plugins/dockerMan/templates-user/my-getme.xml \
+  https://raw.githubusercontent.com/tylxr59/getme/main/unraid/getme.xml
+```
+
+Then go to **Docker → Add Container**, choose **getme** under **Template**,
+and click **Apply**.
+
+**By hand.** Go to **Docker → Add Container** and fill in:
+
+| Field | Value |
+| --- | --- |
+| Name | `getme` |
+| Repository | `ghcr.io/tylxr59/getme:3` |
+| Network Type | `bridge` |
+| WebUI (Advanced View) | `http://[IP]:[PORT:8080]/` |
+| Icon URL (Advanced View) | `https://raw.githubusercontent.com/tylxr59/getme/main/web/static/icon.png` |
+
+Then use **Add another Path, Port, Variable, Label or Device** twice:
+
+| Config Type | Name | Container value | Host value |
+| --- | --- | --- | --- |
+| Port | WebUI port | `8080` | `8080`, or any free port |
+| Path | Data | `/data` | `/mnt/user/appdata/getme` |
+
+Click **Apply**, then open the WebUI from the container's menu to run the
+setup wizard.
+
+No variables are needed. getme runs as `nobody:users` (99:100), the owner of
+its appdata folder, like your other containers. To run it as someone else,
+add `PUID` and `PGID` variables.
+
+Your list lives in `/mnt/user/appdata/getme/getme.db`, so Unraid's appdata
+backup covers it. To update, use **Check for Updates** on the Docker tab: the
+`3` tag follows every 3.x release.
+
+If you forget your password, run this in the Unraid terminal. The container
+has no shell, so its **Console** option won't open.
+
+```bash
+docker exec getme getme reset-password <username>
+```
 
 ### Without Docker
 
