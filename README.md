@@ -117,7 +117,7 @@ single-file binaries for Linux (amd64, arm64, arm), macOS, and Windows:
 ./getme   # serves on :8080 and stores data in ./data
 ```
 
-## ⬆️ Upgrading from getme 2
+## 🚚 Upgrading from getme 2
 
 getme 3 replaces the PHP app with a container. Your list comes along:
 
