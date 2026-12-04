@@ -40,6 +40,11 @@ the people you live with. Because sometimes you just need a list that:
   </picture>
 </p>
 
+> [!NOTE]
+> getme 3 is a rewrite that runs in Docker. The original PHP version is archived at
+> [getme-legacy](https://github.com/tylxr59/getme-legacy). See
+> [Upgrading from getme 2](#-upgrading-from-getme-2) to bring your list along.
+
 > [!TIP]
 > Take your list to your wrist with [getme for Pebble](https://github.com/tylxr59/getme-for-pebble), the Pebble Time 2 companion app.
 
@@ -138,8 +143,9 @@ Things to know:
 - **The API changed.** getme 3 moves to `/api` endpoints and uses tokens when
   sign-in is on. See [changes from getme 2](docs/api.md#changes-from-getme-2).
 - **getme for Pebble** needs a release that supports getme 3.
-- **Still need the PHP version?** Use the
-  [getme 2.2.0 release](https://github.com/tylxr59/getme/releases/tag/v2.2.0).
+- **Still need the PHP version?** It's archived, read-only, at
+  [tylxr59/getme-legacy](https://github.com/tylxr59/getme-legacy), with the
+  [2.2.0 download](https://github.com/tylxr59/getme-legacy/releases/tag/v2.2.0).
   It's no longer maintained.
 
 ## 👥 Accounts and API tokens
