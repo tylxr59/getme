@@ -1,6 +1,18 @@
+# Build output
+/dist/
+/getme
+
+# Local data
+/data/
 *.db
 *.db-shm
 *.db-wal
-/data/
-/dist/
-/getme
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Local secrets
+.env

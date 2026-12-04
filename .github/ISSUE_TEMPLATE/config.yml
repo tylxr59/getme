@@ -1,0 +1,4 @@
+contact_links:
+  - name: getme for Pebble
+    url: https://github.com/tylxr59/getme-for-pebble/issues
+    about: Problems with the watch app itself go to the getme for Pebble repo.
