@@ -48,6 +48,21 @@
         <h2>API tokens</h2>
         <p class="help">Your list is open, so apps like <a href="https://github.com/tylxr59/getme-for-pebble">getme for Pebble</a> connect with just its address. Once sign-in is on, each person can create tokens for their apps here.</p>
     </section>
+
+    <section class="panel" id="cross-site">
+        <h2>Other pages {{if .CrossSite}}<span class="pill on">Allowed</span>{{else}}<span class="pill">Blocked</span>{{end}}</h2>
+        <p class="help">Browsers normally can't change your list from any page but getme's own. Allow other pages if you add items from your own page or bookmarklet, including a page opened from your computer.</p>
+        <p class="help">While this is on, any website opened in a browser that can reach getme could change your list too. Only allow it if getme is reachable from your home network alone. Turning on sign-in turns this off.</p>
+        <form method="post" action="settings#cross-site">
+            <input type="hidden" name="action" value="cross_site">
+            {{- if not .CrossSite}}
+            <input type="hidden" name="allow" value="on">
+            <button class="btn" type="submit">Allow other pages</button>
+            {{- else}}
+            <button class="btn" type="submit">Block other pages</button>
+            {{- end}}
+        </form>
+    </section>
     {{- else}}
 
     <section class="panel" id="password">

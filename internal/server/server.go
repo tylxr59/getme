@@ -122,6 +122,8 @@ type state struct {
 	setupDone bool
 	protected bool // sign-in is on: at least one account exists
 	listName  string
+	// allowCrossSite skips the API's cross-site check on an open list.
+	allowCrossSite bool
 }
 
 func (s *Server) state(ctx context.Context) (state, error) {
@@ -140,7 +142,11 @@ func (s *Server) state(ctx context.Context) (state, error) {
 	if name == "" {
 		name = "getme"
 	}
-	return state{setupDone: done != "", protected: protected, listName: name}, nil
+	crossSite, err := s.store.Setting(ctx, store.SettingAllowCrossSite)
+	if err != nil {
+		return state{}, err
+	}
+	return state{setupDone: done != "", protected: protected, listName: name, allowCrossSite: crossSite != ""}, nil
 }
 
 // redirect sends a relative redirect so getme keeps working when a reverse

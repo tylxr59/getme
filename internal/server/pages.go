@@ -75,7 +75,7 @@ func (s *Server) setupPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.render(w, "setup", http.StatusOK, map[string]any{
-		"Name": "getme", "Protect": true, "Pebble": false, "Step": 1, "Username": "",
+		"Name": "getme", "Protect": true, "Pebble": false, "CrossSite": false, "Step": 1, "Username": "",
 		"Existing": len(snap.Items),
 	})
 }
@@ -97,8 +97,9 @@ func (s *Server) setupSubmit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	protect := r.PostFormValue("protect") != "open"
 	pebble := protect && r.PostFormValue("pebble") == "on"
+	crossSite := !protect && r.PostFormValue("cross_site") == "on"
 	username := strings.TrimSpace(r.PostFormValue("username"))
-	data := map[string]any{"Name": r.PostFormValue("name"), "Protect": protect, "Pebble": pebble, "Username": username}
+	data := map[string]any{"Name": r.PostFormValue("name"), "Protect": protect, "Pebble": pebble, "CrossSite": crossSite, "Username": username}
 	fail := func(step int, message string) {
 		data["Step"], data["Error"] = step, message
 		s.render(w, "setup", http.StatusUnprocessableEntity, data)
@@ -123,6 +124,12 @@ func (s *Server) setupSubmit(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.SetSetting(ctx, store.SettingListName, name); err != nil {
 		s.serverError(w, err)
 		return
+	}
+	if crossSite {
+		if err := s.store.SetSetting(ctx, store.SettingAllowCrossSite, "1"); err != nil {
+			s.serverError(w, err)
+			return
+		}
 	}
 	token := ""
 	if protect {
@@ -152,13 +159,15 @@ func (s *Server) setupSubmit(w http.ResponseWriter, r *http.Request) {
 }
 
 var notices = map[string]string{
-	"name":          "List name saved.",
-	"signin_on":     "Sign-in is on, and you're the admin. Add the people who share this list below.",
-	"signin_off":    "Sign-in is off. Anyone with the link can use your list.",
-	"password_new":  "Password changed. Your other signed-in browsers were signed out.",
-	"token_revoked": "Token revoked. Apps using it can no longer reach your list.",
-	"user_removed":  "Removed. Their sessions and API tokens no longer work.",
-	"user_admin":    "Admin access updated.",
+	"name":           "List name saved.",
+	"signin_on":      "Sign-in is on, and you're the admin. Add the people who share this list below.",
+	"signin_off":     "Sign-in is off. Anyone with the link can use your list.",
+	"cross_site_on":  "Other pages can now change your list through the API.",
+	"cross_site_off": "Only getme's own pages can change your list from a browser.",
+	"password_new":   "Password changed. Your other signed-in browsers were signed out.",
+	"token_revoked":  "Token revoked. Apps using it can no longer reach your list.",
+	"user_removed":   "Removed. Their sessions and API tokens no longer work.",
+	"user_admin":     "Admin access updated.",
 }
 
 func (s *Server) settingsData(r *http.Request) (map[string]any, error) {
@@ -166,6 +175,7 @@ func (s *Server) settingsData(r *http.Request) (map[string]any, error) {
 	data := map[string]any{
 		"Name": info.listName, "Protected": info.protected, "Me": info.user, "Admin": info.admin(),
 		"CanRename": !info.protected || info.admin(),
+		"CrossSite": info.allowCrossSite,
 		"Notice":    notices[r.URL.Query().Get("saved")], "Errors": map[string]string{},
 	}
 	if !info.signedIn() {
@@ -264,6 +274,22 @@ func (s *Server) settingsSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 		redirect(w, "settings?saved=name")
 		return
+	case "cross_site":
+		// Only an open list has this setting; sign-in turns it off.
+		if info.protected {
+			redirect(w, "settings")
+			return
+		}
+		value, saved := "", "cross_site_off"
+		if r.PostFormValue("allow") == "on" {
+			value, saved = "1", "cross_site_on"
+		}
+		if err := s.store.SetSetting(ctx, store.SettingAllowCrossSite, value); err != nil {
+			s.serverError(w, err)
+			return
+		}
+		redirect(w, "settings?saved="+saved+"#cross-site")
+		return
 	case "signin_on":
 		if info.protected {
 			redirect(w, "settings")
@@ -277,6 +303,12 @@ func (s *Server) settingsSubmit(w http.ResponseWriter, r *http.Request) {
 		password := r.PostFormValue("password")
 		if problem := store.ValidatePassword(password, r.PostFormValue("confirm")); problem != "" {
 			fail("signin", problem)
+			return
+		}
+		// Cross-site writes only apply to open lists. Clear the setting so
+		// turning sign-in off later doesn't quietly bring them back.
+		if err := s.store.SetSetting(ctx, store.SettingAllowCrossSite, ""); err != nil {
+			s.serverError(w, err)
 			return
 		}
 		admin, err := s.store.CreateUser(ctx, username, password, true)

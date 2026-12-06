@@ -368,6 +368,87 @@ func TestOpenListIgnoresTokensButNotOrigins(t *testing.T) {
 	}
 }
 
+// What a browser sends with a fetch() from a page opened from disk.
+var fromDisk = []string{"Origin", "null", "Sec-Fetch-Site", "cross-site"}
+
+const diskAdd = `{"operations":[{"id":"d:1","type":"add","name":"Milk"}]}`
+
+func TestCrossSiteOffByDefault(t *testing.T) {
+	h := newHarness(t)
+	// Ticking the box doesn't count when the list isn't left open.
+	h.setup("name=List&protect=password&username=admin&password=longenough&confirm=longenough&cross_site=on")
+	if v, _ := h.store.Setting(t.Context(), store.SettingAllowCrossSite); v != "" {
+		t.Fatalf("protected setup stored cross-site setting %q", v)
+	}
+
+	h = newHarness(t)
+	h.setup("name=Open&protect=open")
+	resp, _ := h.do("POST", "/api/list/operations", diskAdd, fromDisk...)
+	h.expect(resp, 403, "")
+	resp, _ = h.do("POST", "/api/items", `{"name":"Spam"}`, "Origin", "https://other.example", "Sec-Fetch-Site", "cross-site")
+	h.expect(resp, 403, "")
+	// Reads were never blocked.
+	resp, _ = h.do("GET", "/api/list", "", fromDisk...)
+	h.expect(resp, 200, "")
+	resp, body := h.do("GET", "/settings", "")
+	if resp.StatusCode != 200 || !strings.Contains(body, "Allow other pages") {
+		t.Fatalf("settings missing cross-site toggle: %d", resp.StatusCode)
+	}
+}
+
+func TestCrossSiteAllowed(t *testing.T) {
+	h := newHarness(t)
+	h.setup("name=Open&protect=open&cross_site=on")
+
+	// On an open list, any page can write through the API.
+	resp, body := h.do("POST", "/api/list/operations", diskAdd, fromDisk...)
+	if resp.StatusCode != 200 || !strings.Contains(body, `"Milk"`) {
+		t.Fatalf("operations from disk: %d %s", resp.StatusCode, body)
+	}
+	resp, _ = h.do("POST", "/api/items", `{"name":"Eggs"}`, "Origin", "https://other.example", "Sec-Fetch-Site", "cross-site")
+	h.expect(resp, 201, "")
+	resp, body = h.do("GET", "/settings", "")
+	if resp.StatusCode != 200 || !strings.Contains(body, "Block other pages") {
+		t.Fatalf("settings missing cross-site toggle: %d", resp.StatusCode)
+	}
+
+	// HTML forms keep the strict check, so another page can't change the
+	// setting or turn on sign-in.
+	for _, form := range []string{"action=cross_site", "action=signin_on&username=evil&password=longenough&confirm=longenough"} {
+		resp, _ = h.do("POST", "/settings", form, fromDisk...)
+		h.expect(resp, 403, "")
+		resp, _ = h.do("POST", "/settings", form, "Origin", "https://other.example")
+		h.expect(resp, 403, "")
+	}
+
+	// Settings turns it off and on again.
+	resp, _ = h.do("POST", "/settings", "action=cross_site", "Origin", h.srv.URL)
+	h.expect(resp, 303, "settings?saved=cross_site_off#cross-site")
+	resp, _ = h.do("POST", "/api/list/operations", diskAdd, fromDisk...)
+	h.expect(resp, 403, "")
+	resp, _ = h.do("POST", "/settings", "action=cross_site&allow=on", "Origin", h.srv.URL)
+	h.expect(resp, 303, "settings?saved=cross_site_on#cross-site")
+	resp, _ = h.do("POST", "/api/list/operations", diskAdd, fromDisk...)
+	h.expect(resp, 200, "")
+
+	// Turning on sign-in clears it: a browser session can't be used from
+	// another page, and it stays off if sign-in is turned off again.
+	resp, _ = h.do("POST", "/settings", "action=signin_on&username=admin&password=longenough&confirm=longenough", "Origin", h.srv.URL)
+	h.expect(resp, 303, "settings?saved=signin_on")
+	resp, _ = h.do("POST", "/api/list/operations", diskAdd, fromDisk...)
+	h.expect(resp, 403, "")
+	resp, _ = h.do("POST", "/api/items", `{"name":"Spam"}`, "Origin", "https://other.example", "Sec-Fetch-Site", "cross-site")
+	h.expect(resp, 403, "")
+	resp, _ = h.do("POST", "/api/items", `{"name":"Bread"}`, "Origin", h.srv.URL)
+	h.expect(resp, 201, "")
+	resp, _ = h.do("POST", "/settings", "action=cross_site&allow=on", "Origin", h.srv.URL)
+	h.expect(resp, 303, "settings")
+	resp, _ = h.do("POST", "/settings", "action=signin_off&current=longenough", "Origin", h.srv.URL)
+	h.expect(resp, 303, "settings?saved=signin_off")
+	resp, _ = h.do("POST", "/api/list/operations", diskAdd, fromDisk...)
+	h.expect(resp, 403, "")
+}
+
 func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
 
 func TestAPI(t *testing.T) {

@@ -51,7 +51,9 @@ the first start.
   remove or demote themselves, so an admin always remains.
 - Unsafe requests not authenticated by a token must come from getme's own
   pages, checked with `Sec-Fetch-Site`, then `Origin`, then `Referer`.
-  Requests without these headers (non-browser clients) pass.
+  Requests without these headers (non-browser clients) pass. On an open list
+  the `allow_cross_site` setting (wizard, or Settings → Other pages) skips this
+  check for API requests only. Turning on sign-in clears it.
 - Failed sign-ins and password checks from one address get an increasing
   lockout after five tries.
 
