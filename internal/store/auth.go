@@ -18,6 +18,9 @@ import (
 const (
 	SettingListName      = "list_name"
 	SettingSetupComplete = "setup_complete"
+	// SettingAllowCrossSite ("1" when on) lets pages on other sites write to
+	// an open list through the API. It has no effect while sign-in is on.
+	SettingAllowCrossSite = "allow_cross_site"
 
 	TokenPrefix     = "getme_"
 	SessionLifetime = 180 * 24 * time.Hour

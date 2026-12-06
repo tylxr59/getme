@@ -75,14 +75,20 @@
         </fieldset>
 
         <fieldset class="step" data-step="3">
-            <legend>Using getme for Pebble?</legend>
+            <legend>Connecting apps</legend>
             <div class="reveal" data-when="password">
                 <label class="choice">
                     <input type="checkbox" name="pebble"{{if .Pebble}} checked{{end}}>
-                    <span><strong>Create an API token for it</strong><small>Apps and scripts use a token instead of your password. You can create more or revoke them in Settings.</small></span>
+                    <span><strong>Create a token for getme for Pebble</strong><small>Apps and scripts use a token instead of your password. You can create more or revoke them in Settings.</small></span>
                 </label>
             </div>
-            <p class="help reveal" data-when="open">Your list is open, so apps connect with just its address. If you turn on sign-in later, create a token for them in Settings.</p>
+            <div class="reveal" data-when="open">
+                <p class="help">Your list is open, so apps connect with just its address. If you turn on sign-in later, create a token for them in Settings.</p>
+                <label class="choice">
+                    <input type="checkbox" name="cross_site"{{if .CrossSite}} checked{{end}}>
+                    <span><strong>Let other pages change the list</strong><small>For your own pages or bookmarklets, including a page opened from your computer. Any website opened in a browser that can reach getme could change your list too, so only turn this on if getme is reachable from your home network alone. You can change this in Settings.</small></span>
+                </label>
+            </div>
         </fieldset>
 
         <div class="wizard-nav">

@@ -113,8 +113,10 @@ func (s *Server) api(next func(http.ResponseWriter, *http.Request) error) http.H
 		} else {
 			// Without a verified token this may be a browser, carrying a
 			// cookie or (on an open list) nothing at all. Make sure the
-			// request came from getme's own pages, not another site.
-			if r.Method != http.MethodGet && !sameOrigin(r, false) {
+			// request came from getme's own pages, not another site, unless
+			// the list is open and cross-site writes were allowed.
+			crossSiteOK := st.allowCrossSite && !st.protected
+			if r.Method != http.MethodGet && !crossSiteOK && !sameOrigin(r, false) {
 				writeError(w, &store.Error{Status: 403, Code: "forbidden", Message: "Cross-site request blocked"})
 				return
 			}

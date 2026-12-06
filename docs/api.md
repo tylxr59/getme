@@ -36,6 +36,28 @@ refused (`403 forbidden`), which stops other sites from changing an open list
 through a visitor's browser. Apps, scripts, and `curl` don't send those
 browser headers and aren't affected.
 
+### Allowing other pages on an open list
+
+A page served from somewhere else, including an HTML file opened from disk
+(`Origin: null`, `Sec-Fetch-Site: cross-site`), gets `403 forbidden` when it
+writes, for example with `POST /api/list/operations`. On an open list you can
+allow these writes with **Let other pages change the list** in the setup wizard,
+or **Settings → Other pages** later. Reads (`GET`) are never blocked.
+
+- It's off by default.
+- It only applies while sign-in is off. Turning on sign-in turns it off, and a
+  signed-in browser session can never be used from another page. With sign-in
+  on, send an [API token](#authentication) instead; tokens work from any origin.
+- It only affects the API. The setup, sign-in, and Settings forms still only
+  accept requests from getme's own pages, so another page can't turn on sign-in
+  or change this setting.
+
+**Risk:** while it's on, any website opened in a browser that can reach getme
+can add, change, or delete items on your list. That's the same access anyone on
+the network already has, but now it also reaches web pages the people on your
+network visit. Only allow it if getme is reachable from your home network
+alone, never from the internet.
+
 ## Errors
 
 Failed requests return a non-2xx status and:
@@ -50,7 +72,7 @@ Failed requests return a non-2xx status and:
 | --- | --- | --- |
 | 400 | `bad_request` | Malformed JSON or body too large (1 MB limit) |
 | 401 | `unauthorized` | Missing, wrong, or revoked token |
-| 403 | `forbidden` | Cross-site browser request |
+| 403 | `forbidden` | Cross-site browser request; see [allowing other pages](#allowing-other-pages-on-an-open-list) |
 | 404 | `not_found` | No such item or endpoint |
 | 409 | `conflict` | `revision` is stale; see [conflicts](#conflicts) |
 | 409 | `operation_mismatch` | An operation ID was reused with different content |

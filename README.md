@@ -211,6 +211,15 @@ anyone who can reach getme can use it, just like getme 2. You can turn on
 sign-in later in Settings by creating an admin account. An admin can also turn
 it off again, which deletes all accounts and tokens.
 
+**Other pages.** By default, a browser can only change the list from getme's
+own pages, so a page you wrote yourself, such as one opened from your computer,
+gets `403 forbidden` when it adds items. On an open list you can allow this in
+the setup wizard or in **Settings → Other pages**. It's off by default and has
+no effect while sign-in is on. Turning on sign-in turns it off. While it's on,
+**any website opened in a browser that can reach getme can change your list**,
+so only allow it if getme is reachable from your home network alone, never from
+the internet. On a list with sign-in, use an API token instead.
+
 **API tokens.** Each person can create tokens in **Settings → API tokens** for
 getme for Pebble, iOS Shortcuts, Home Assistant, or their own scripts. A token
 acts as the person who created it. Items it adds show who added them, like
@@ -243,7 +252,9 @@ docker exec getme getme reset-password <username> # prints a temporary password
 - Repeated failed sign-ins from one address are locked out for increasing
   periods.
 - Requests from other websites can't change your list, even an open one,
-  through a visitor's browser.
+  through a visitor's browser. On an open list you can turn this off in
+  **Settings → Other pages** (see [Accounts and API tokens](#-accounts-and-api-tokens)).
+  Only do that if getme is reachable from your home network alone.
 - Serve getme over HTTPS if it's reachable from the internet. Put it behind a
   reverse proxy such as Caddy, Traefik, or nginx. getme marks its cookie
   `Secure` when the proxy sends `X-Forwarded-Proto: https`. Subpaths like
