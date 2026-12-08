@@ -35,20 +35,35 @@ getme is a fast, shared list for groceries, errands, or whatever everyone in the
 
 ## Quick start
 
+Open `http://your-server:8080` after starting to walk through the setup wizard (name your list, choose accounts or open access, and optionally create an API token). Standalone binaries for Linux, macOS, and Windows are also on the [releases page](https://github.com/tylxr59/getme/releases/latest).
+
+### Docker
+
 ```sh
 docker run -d --name getme --restart unless-stopped \
   -p 8080:8080 -v getme-data:/data \
   ghcr.io/tylxr59/getme:latest
 ```
 
-Open `http://your-server:8080` and walk through the setup wizard to name your list, pick accounts or open access, and optionally create an API token. A [`compose.yaml`](compose.yaml) is included, and standalone binaries for Linux, macOS, and Windows are on the [releases page](https://github.com/tylxr59/getme/releases/latest).
+### Docker Compose
 
-On **Unraid**, grab the template from the terminal, then add **getme** under **Docker → Add Container**:
+Uses the [`compose.yaml`](compose.yaml) in this repo:
+
+```sh
+curl -O https://raw.githubusercontent.com/tylxr59/getme/main/compose.yaml
+docker compose up -d
+```
+
+### Unraid
+
+Download the template from the Unraid terminal:
 
 ```sh
 wget -O /boot/config/plugins/dockerMan/templates-user/my-getme.xml \
   https://raw.githubusercontent.com/tylxr59/getme/main/unraid/getme.xml
 ```
+
+Then go to **Docker → Add Container**, choose **getme** from the **Template** dropdown, and click **Apply**.
 
 Upgrading from the older PHP version (getme 2)? See [docs/upgrading.md](docs/upgrading.md).
 
