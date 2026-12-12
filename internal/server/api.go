@@ -1,11 +1,13 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/tylxr59/getme/internal/store"
 )
@@ -42,18 +44,23 @@ func (s *Server) getList(w http.ResponseWriter, r *http.Request) error {
 // decode reads a JSON object body into dst. Content-Type isn't enforced so
 // quick scripts work; browser requests are already origin-checked.
 func decode(r *http.Request, dst any) error {
-	dec := json.NewDecoder(r.Body)
-	if err := dec.Decode(dst); err != nil {
+	// The API middleware caps the body at 1 MiB. Read through EOF so
+	// trailing bytes count toward the limit and cannot hide a second value.
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
 			return &store.Error{Status: 413, Code: "bad_request", Message: "Request body is too large"}
 		}
+		return &store.Error{Status: 400, Code: "bad_request", Message: "Could not read request body"}
+	}
+	if !utf8.Valid(body) || !bytes.HasPrefix(bytes.TrimLeft(body, " \t\r\n"), []byte("{")) {
+		return &store.Error{Status: 400, Code: "bad_request", Message: "Expected a UTF-8 JSON object"}
+	}
+	if err := json.Unmarshal(body, dst); err != nil {
 		var apiErr *store.Error
 		if errors.As(err, &apiErr) {
 			return apiErr
-		}
-		if errors.Is(err, io.EOF) {
-			return &store.Error{Status: 400, Code: "bad_request", Message: "Expected a JSON object"}
 		}
 		var typeErr *json.UnmarshalTypeError
 		if errors.As(err, &typeErr) {

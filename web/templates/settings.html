@@ -105,6 +105,7 @@
             {{- end}}
         </ul>
         {{- end}}
+        {{- with index .Errors "tokens"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
         <form method="post" action="settings#tokens" class="inline-form">
             <input type="hidden" name="action" value="token_create">
             <label class="field">

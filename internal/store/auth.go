@@ -152,6 +152,9 @@ var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("not a real password"), bc
 
 // Authenticate returns the user whose username and password match.
 func (s *Store) Authenticate(ctx context.Context, username, password string) (User, bool, error) {
+	if len(password) > MaxPassword {
+		return User{}, false, nil
+	}
 	var hash string
 	var id int64
 	err := s.db.QueryRowContext(ctx, "SELECT id, password_hash FROM users WHERE username = ?", username).Scan(&id, &hash)
@@ -282,6 +285,9 @@ type Token struct {
 // which is only available now. The database keeps a hash.
 func (s *Store) CreateToken(ctx context.Context, userID int64, name string) (string, error) {
 	name = strings.Join(strings.Fields(name), " ")
+	if !PlainText(name) {
+		return "", invalid("Token names must be UTF-8 text without control characters.")
+	}
 	if name == "" {
 		name = "API token"
 	}

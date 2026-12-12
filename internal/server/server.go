@@ -61,13 +61,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /static/", s.serveStatic)
 
 	mux.HandleFunc("GET /setup", s.setupPage)
-	mux.HandleFunc("POST /setup", s.setupSubmit)
+	mux.HandleFunc("POST /setup", form(s.setupSubmit))
 	mux.HandleFunc("GET /login", s.loginPage)
-	mux.HandleFunc("POST /login", s.loginSubmit)
+	mux.HandleFunc("POST /login", form(s.loginSubmit))
 	mux.HandleFunc("POST /logout", s.logout)
 	mux.HandleFunc("GET /{$}", s.page(s.listPage))
 	mux.HandleFunc("GET /settings", s.page(s.settingsPage))
-	mux.HandleFunc("POST /settings", s.page(s.settingsSubmit))
+	mux.HandleFunc("POST /settings", s.page(form(s.settingsSubmit)))
 
 	mux.HandleFunc("GET /api/me", s.api(s.getMe))
 	mux.HandleFunc("GET /api/list", s.api(s.getList))
@@ -81,6 +81,18 @@ func (s *Server) Handler() http.Handler {
 		writeError(w, &store.Error{Status: 404, Code: "not_found", Message: "Unknown API endpoint"})
 	})
 	return securityHeaders(mux)
+}
+
+// PostFormValue alone would silently accept a partially decoded form.
+func form(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "Invalid or oversized form", http.StatusBadRequest)
+			return
+		}
+		next(w, r)
+	}
 }
 
 func securityHeaders(next http.Handler) http.Handler {

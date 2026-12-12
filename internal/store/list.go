@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -259,6 +261,12 @@ func (s *Store) Apply(ctx context.Context, ops []Operation, fingerprints []strin
 	return Applied{Snapshot: snap, Results: results}, nil
 }
 
+// PlainText checks display labels shared by HTML, JSON and watch C strings.
+// Punctuation and markup are ordinary text, escaped at the point of display.
+func PlainText(s string) bool {
+	return utf8.ValidString(s) && strings.IndexFunc(s, unicode.IsControl) < 0
+}
+
 func ValidName(name *string) (string, error) {
 	if name == nil || strings.TrimSpace(*name) == "" {
 		return "", invalid("Item name is required")
@@ -266,6 +274,9 @@ func ValidName(name *string) (string, error) {
 	n := strings.TrimSpace(*name)
 	if len(n) > MaxNameBytes {
 		return "", invalid(fmt.Sprintf("Item name must fit in %d bytes", MaxNameBytes))
+	}
+	if !PlainText(n) {
+		return "", invalid("Item names must be UTF-8 text without control characters")
 	}
 	return n, nil
 }

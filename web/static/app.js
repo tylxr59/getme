@@ -51,18 +51,12 @@ const itemsList = document.getElementById('itemsList');
             return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
         }
 
-        function escapeHtml(value) {
-            const element = document.createElement('div');
-            element.textContent = value;
-            return element.innerHTML;
-        }
-
         function itemTemplate(item) {
             const checked = Boolean(item.checked);
             const disabled = item.id ? '' : ' disabled';
             return `
                 <input type="checkbox" class="item-checkbox" aria-label="Toggle item" ${checked ? 'checked' : ''}${disabled}>
-                <span class="item-text" contenteditable="false">${escapeHtml(item.name)}</span>
+                <span class="item-text" contenteditable="false"></span>
                 <button class="item-action delete" type="button" aria-label="Delete item" title="Delete item">${icons.delete}</button>
             `;
         }
@@ -77,6 +71,7 @@ const itemsList = document.getElementById('itemsList');
                 element.title = `Added by ${item.added_by}`;
             }
             element.innerHTML = itemTemplate(item);
+            element.querySelector('.item-text').textContent = item.name;
             setupDragAndDrop(element);
             return element;
         }
@@ -252,7 +247,13 @@ const itemsList = document.getElementById('itemsList');
             const original = text.textContent;
             const savedName = item.dataset.savedName || original;
             listState.localRevision++;
-            text.contentEditable = 'true';
+            text.setAttribute('contenteditable', 'plaintext-only');
+            if (text.contentEditable !== 'plaintext-only') {
+                // Older browsers only support rich editing. Allow plain paste.
+                text.contentEditable = 'true';
+                text.addEventListener('paste', pastePlainText);
+                text.addEventListener('drop', preventDrop);
+            }
             text.classList.add('editing');
             item.classList.add('editing');
             text.focus();
@@ -264,13 +265,16 @@ const itemsList = document.getElementById('itemsList');
             selection.addRange(range);
 
             const finish = async (save, createNext = false) => {
+                text.removeEventListener('paste', pastePlainText);
+                text.removeEventListener('drop', preventDrop);
                 text.removeEventListener('keydown', onKeydown);
                 text.removeEventListener('blur', onBlur);
                 text.contentEditable = 'false';
                 text.classList.remove('editing');
                 item.classList.remove('editing');
 
-                const next = text.textContent.trim();
+                const next = text.textContent.trim().replace(/[\r\n\t]+/g, ' ');
+                text.textContent = next;
                 if (!save || next === '') {
                     if (isNew) {
                         item.remove();
@@ -344,6 +348,23 @@ const itemsList = document.getElementById('itemsList');
 
             text.addEventListener('blur', onBlur);
             text.addEventListener('keydown', onKeydown);
+        }
+
+        function preventDrop(event) {
+            event.preventDefault();
+        }
+
+        function pastePlainText(event) {
+            event.preventDefault();
+            const value = event.clipboardData?.getData('text/plain');
+            const selection = window.getSelection();
+            if (!value || !selection.rangeCount) return;
+            const range = selection.getRangeAt(0);
+            if (!event.currentTarget.contains(range.commonAncestorContainer)) return;
+            range.deleteContents();
+            const node = document.createTextNode(value);
+            range.insertNode(node);
+            selection.collapse(node, node.length);
         }
 
         function setupDragAndDrop(element) {

@@ -4,6 +4,8 @@ The JSON API lives under `/api` on your getme address. If getme is served at
 `https://list.example.com/`, the list is at `https://list.example.com/api/list`.
 A reverse proxy subpath works too, as in `https://example.com/getme/api/list`.
 
+POST and PATCH requests take one UTF-8 JSON object, up to 1 MiB including whitespace.
+
 - [Authentication](#authentication)
 - [Errors](#errors)
 - [Items](#items)
@@ -70,12 +72,13 @@ Failed requests return a non-2xx status and:
 
 | Status | `code` | Meaning |
 | --- | --- | --- |
-| 400 | `bad_request` | Malformed JSON or body too large (1 MB limit) |
+| 400 | `bad_request` | Expected one UTF-8 JSON object |
 | 401 | `unauthorized` | Missing, wrong, or revoked token |
 | 403 | `forbidden` | Cross-site browser request; see [allowing other pages](#allowing-other-pages-on-an-open-list) |
 | 404 | `not_found` | No such item or endpoint |
 | 409 | `conflict` | `revision` is stale; see [conflicts](#conflicts) |
 | 409 | `operation_mismatch` | An operation ID was reused with different content |
+| 413 | `bad_request` | Request body exceeds 1 MiB |
 | 422 | `validation` | A field is missing or invalid |
 | 500 | `server_error` | Something went wrong on the server; check its logs |
 | 503 | `setup_required` | getme hasn't been set up in a browser yet |
@@ -89,7 +92,7 @@ Failed requests return a non-2xx status and:
 | Field | Notes |
 | --- | --- |
 | `id` | Stable integer ID |
-| `name` | 1–160 bytes of UTF-8, trimmed |
+| `name` | 1–160 bytes of UTF-8 after trimming, without control characters. Display as plain text. |
 | `checked` | Boolean |
 | `position` | Sort key among items with the same checked state |
 | `added_by` | Who added it: a username, `"username via token name"`, or omitted on an open list or for items from getme 2 |

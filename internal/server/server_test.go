@@ -577,3 +577,61 @@ func TestPageRendering(t *testing.T) {
 		t.Fatal("versioned asset not cacheable")
 	}
 }
+
+func TestLoginPasswordByteLimit(t *testing.T) {
+	h := newHarness(t)
+	password := strings.Repeat("é", store.MaxPassword/2)
+	h.setup("name=List&protect=password&username=admin&password=" + password + "&confirm=" + password)
+	resp, _ := h.do("POST", "/logout", "")
+	h.expect(resp, 303, "login")
+	resp, _ = h.do("POST", "/login", "username=admin&password="+password+"x")
+	h.expect(resp, 401, "")
+	resp, _ = h.do("POST", "/login", "username=admin&password="+password)
+	h.expect(resp, 303, "./")
+}
+
+func TestInputValidation(t *testing.T) {
+	h := newHarness(t)
+	resp, _ := h.do("POST", "/setup", "protect=open&name=List&extra=%ZZ")
+	h.expect(resp, 400, "")
+	for _, name := range []string{"bad%00name", "bad%FFname"} {
+		resp, _ := h.do("POST", "/setup", "protect=open&name="+name)
+		h.expect(resp, 422, "")
+	}
+	h.setup("name=List&protect=password&username=admin&password=longenough&confirm=longenough")
+	resp, body := h.do("POST", "/settings", "action=token_create&token_name=test%00watch")
+	h.expect(resp, 422, "")
+	if !strings.Contains(body, "control characters") || tokenPattern.MatchString(body) {
+		t.Fatal("invalid token label was not rejected")
+	}
+
+	for _, tc := range []struct {
+		path, body string
+		status     int
+	}{
+		{"/api/items", "null", 400},
+		{"/api/items", `{"name":"Tea"} {}`, 400},
+		{"/api/items", `{"name":"Tea"}` + strings.Repeat(" ", 1<<20), 413},
+		{"/api/items", `{"name":"` + "\xff" + `"}`, 400},
+		{"/api/items", `{"name":"Tea\u0000bags"}`, 422},
+		{"/api/list/operations", `{"operations":[{"id":"p:1","type":"add","name":"Tea"},{"type":"add","name":"a\u007fb"}]}`, 422},
+	} {
+		resp, _ := h.do("POST", tc.path, tc.body)
+		h.expect(resp, tc.status, "")
+	}
+	snap, err := h.store.Read(t.Context())
+	if err != nil || snap.Revision != 0 || len(snap.Items) != 0 {
+		t.Fatalf("rejected request changed list: %+v, %v", snap, err)
+	}
+
+	const name = "John's <tea> & \"milk\" 🥛"
+	data, _ := json.Marshal(map[string]string{"name": name})
+	resp, _ = h.do("POST", "/api/items", " \n"+string(data)+"\t")
+	h.expect(resp, 201, "")
+	resp, _ = h.do("PATCH", "/api/items/1", `{"name":"a\nb","checked":1}`)
+	h.expect(resp, 422, "")
+	snap, err = h.store.Read(t.Context())
+	if err != nil || len(snap.Items) != 1 || snap.Items[0].Name != name || snap.Items[0].Checked {
+		t.Fatalf("unexpected stored text or partial patch: %+v, %v", snap, err)
+	}
+}

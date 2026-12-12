@@ -52,6 +52,9 @@ func cleanListName(raw string) (string, string) {
 	if name == "" {
 		return "", "Give your list a name."
 	}
+	if !store.PlainText(name) {
+		return "", "List names must be UTF-8 text without control characters."
+	}
 	if utf8.RuneCountInString(name) > maxListName {
 		return "", "Keep the name under 40 characters."
 	}
@@ -352,6 +355,11 @@ func (s *Server) settingsSubmit(w http.ResponseWriter, r *http.Request) {
 		redirect(w, "settings?saved=password_new")
 	case "token_create":
 		token, err := s.store.CreateToken(ctx, me.ID, r.PostFormValue("token_name"))
+		var problem *store.Error
+		if errors.As(err, &problem) {
+			fail("tokens", problem.Message)
+			return
+		}
 		if err != nil {
 			s.serverError(w, err)
 			return
