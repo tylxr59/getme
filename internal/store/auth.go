@@ -308,24 +308,24 @@ func (s *Store) TokenUser(ctx context.Context, token string) (Token, User, bool,
 		return Token{}, User{}, false, nil
 	}
 	var t Token
+	var u User
 	var used sql.NullInt64
-	err := s.db.QueryRowContext(ctx, "SELECT id, user_id, name, last_used_at FROM api_tokens WHERE token_hash = ?",
-		hashSecret(token)).Scan(&t.ID, &t.UserID, &t.Name, &used)
+	var created int64
+	err := s.db.QueryRowContext(ctx,
+		"SELECT t.id, t.user_id, t.name, t.last_used_at, u.id, u.username, u.is_admin, u.created_at FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?",
+		hashSecret(token)).Scan(&t.ID, &t.UserID, &t.Name, &used, &u.ID, &u.Username, &u.Admin, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Token{}, User{}, false, nil
 	}
 	if err != nil {
 		return Token{}, User{}, false, err
 	}
+	u.CreatedAt = time.Unix(created, 0)
 	// Record use at most once a minute so reads don't each cost a write.
 	if now := s.now().Unix(); !used.Valid || now-used.Int64 >= 60 {
 		if _, err := s.db.ExecContext(ctx, "UPDATE api_tokens SET last_used_at = ? WHERE id = ?", now, t.ID); err != nil {
 			return Token{}, User{}, false, err
 		}
-	}
-	u, err := s.User(ctx, t.UserID)
-	if err != nil {
-		return Token{}, User{}, false, err
 	}
 	return t, u, true, nil
 }

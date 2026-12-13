@@ -139,26 +139,15 @@ type state struct {
 }
 
 func (s *Server) state(ctx context.Context) (state, error) {
-	done, err := s.store.Setting(ctx, store.SettingSetupComplete)
+	st, err := s.store.InstanceState(ctx)
 	if err != nil {
 		return state{}, err
 	}
-	protected, err := s.store.HasUsers(ctx)
-	if err != nil {
-		return state{}, err
-	}
-	name, err := s.store.Setting(ctx, store.SettingListName)
-	if err != nil {
-		return state{}, err
-	}
+	name := st.ListName
 	if name == "" {
 		name = "getme"
 	}
-	crossSite, err := s.store.Setting(ctx, store.SettingAllowCrossSite)
-	if err != nil {
-		return state{}, err
-	}
-	return state{setupDone: done != "", protected: protected, listName: name, allowCrossSite: crossSite != ""}, nil
+	return state{setupDone: st.SetupDone, protected: st.Protected, listName: name, allowCrossSite: st.AllowCrossSite}, nil
 }
 
 // redirect sends a relative redirect so getme keeps working when a reverse

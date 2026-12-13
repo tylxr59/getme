@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/tylxr59/getme/internal/store"
@@ -32,10 +34,32 @@ func (s *Server) getMe(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// parseIfNoneMatch extracts a revision from an If-None-Match header such as
+// `"rev-12"` or `W/"rev-12"`. Returns -1 when absent or not a revision tag.
+func parseIfNoneMatch(header string) int64 {
+	for _, part := range strings.Split(header, ",") {
+		tag := strings.TrimSpace(part)
+		tag = strings.TrimPrefix(tag, "W/")
+		if len(tag) >= 7 && tag[0] == '"' && tag[len(tag)-1] == '"' && strings.HasPrefix(tag[1:], "rev-") {
+			if rev, err := strconv.ParseInt(tag[5:len(tag)-1], 10, 64); err == nil && rev >= 0 {
+				return rev
+			}
+		}
+	}
+	return -1
+}
+
 func (s *Server) getList(w http.ResponseWriter, r *http.Request) error {
-	snap, err := s.store.Read(r.Context())
+	known := parseIfNoneMatch(r.Header.Get("If-None-Match"))
+	snap, changed, err := s.store.ReadIfChanged(r.Context(), known)
 	if err != nil {
 		return err
+	}
+	w.Header().Set("ETag", fmt.Sprintf(`"rev-%d"`, snap.Revision))
+	if !changed {
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNotModified)
+		return nil
 	}
 	writeJSON(w, http.StatusOK, listResponse{stateFrom(r.Context()).listName, snap})
 	return nil

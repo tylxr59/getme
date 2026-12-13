@@ -150,6 +150,8 @@ curl -H "Authorization: Bearer $TOKEN" $GETME/api/list
 { "name": "Groceries", "revision": 12, "items": [ { "id": 7, "name": "Milk", "checked": false, "position": 3 } ] }
 ```
 
+Responses include `ETag: "rev-<revision>"`. Send `If-None-Match: "rev-<revision>"` to get `304 Not Modified` with an empty body when the list's revision has not changed.
+
 ### POST /api/items
 
 ```bash

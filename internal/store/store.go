@@ -134,6 +134,28 @@ func (s *Store) Prune(ctx context.Context, maxAge time.Duration) error {
 	return err
 }
 
+// InstanceState holds the per-instance flags needed by every request.
+type InstanceState struct {
+	SetupDone      bool
+	Protected      bool
+	ListName       string
+	AllowCrossSite bool
+}
+
+// InstanceState reads the instance settings and whether any user exists in a
+// single query.
+func (s *Store) InstanceState(ctx context.Context) (InstanceState, error) {
+	var st InstanceState
+	err := s.db.QueryRowContext(ctx, `SELECT
+		COALESCE((SELECT value FROM settings WHERE key = ?), '') != '',
+		COALESCE((SELECT value FROM settings WHERE key = ?), ''),
+		COALESCE((SELECT value FROM settings WHERE key = ?), '') != '',
+		EXISTS(SELECT 1 FROM users)`,
+		SettingSetupComplete, SettingListName, SettingAllowCrossSite,
+	).Scan(&st.SetupDone, &st.ListName, &st.AllowCrossSite, &st.Protected)
+	return st, err
+}
+
 // Setting returns a stored setting, or "" when unset.
 func (s *Store) Setting(ctx context.Context, key string) (string, error) {
 	var value string

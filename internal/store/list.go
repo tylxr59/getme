@@ -144,17 +144,13 @@ type querier interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }
 
-func (s *Store) snapshot(ctx context.Context, q querier) (Snapshot, error) {
-	rev, err := s.revision(ctx, q)
-	if err != nil {
-		return Snapshot{}, err
-	}
+func (s *Store) snapshotItems(ctx context.Context, q querier, rev int64) (Snapshot, error) {
 	rows, err := q.QueryContext(ctx, "SELECT id, name, checked, position, COALESCE(added_by, '') FROM items ORDER BY checked, position, id")
 	if err != nil {
 		return Snapshot{}, err
 	}
 	defer rows.Close()
-	items := []Item{}
+	items := make([]Item, 0, 16)
 	for rows.Next() {
 		var it Item
 		if err := rows.Scan(&it.ID, &it.Name, &it.Checked, &it.Position, &it.AddedBy); err != nil {
@@ -165,14 +161,40 @@ func (s *Store) snapshot(ctx context.Context, q querier) (Snapshot, error) {
 	return Snapshot{Revision: rev, Items: items}, rows.Err()
 }
 
-// Read returns the list and its revision.
-func (s *Store) Read(ctx context.Context) (Snapshot, error) {
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+func (s *Store) snapshot(ctx context.Context, q querier) (Snapshot, error) {
+	rev, err := s.revision(ctx, q)
 	if err != nil {
 		return Snapshot{}, err
 	}
+	return s.snapshotItems(ctx, q, rev)
+}
+
+// Read returns the list and its revision.
+func (s *Store) Read(ctx context.Context) (Snapshot, error) {
+	snap, _, err := s.ReadIfChanged(ctx, -1)
+	return snap, err
+}
+
+// ReadIfChanged returns the list when its revision differs from knownRevision.
+// When unchanged, changed is false and Snapshot carries only the current Revision.
+func (s *Store) ReadIfChanged(ctx context.Context, knownRevision int64) (Snapshot, bool, error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return Snapshot{}, false, err
+	}
 	defer tx.Rollback()
-	return s.snapshot(ctx, tx)
+	rev, err := s.revision(ctx, tx)
+	if err != nil {
+		return Snapshot{}, false, err
+	}
+	if knownRevision >= 0 && rev == knownRevision {
+		return Snapshot{Revision: rev}, false, nil
+	}
+	snap, err := s.snapshotItems(ctx, tx, rev)
+	if err != nil {
+		return Snapshot{}, false, err
+	}
+	return snap, true, nil
 }
 
 // Apply commits a batch atomically. When baseRevision is non-nil, new
@@ -246,12 +268,16 @@ func (s *Store) Apply(ctx context.Context, ops []Operation, fingerprints []strin
 			return Applied{}, err
 		}
 	}
+	var snap Snapshot
 	if len(fresh) > 0 {
-		if _, err := tx.ExecContext(ctx, "UPDATE list_state SET revision = revision + 1 WHERE id = 1"); err != nil {
+		var rev int64
+		if err := tx.QueryRowContext(ctx, "UPDATE list_state SET revision = revision + 1 WHERE id = 1 RETURNING revision").Scan(&rev); err != nil {
 			return Applied{}, err
 		}
+		snap, err = s.snapshotItems(ctx, tx, rev)
+	} else {
+		snap, err = s.snapshot(ctx, tx)
 	}
-	snap, err := s.snapshot(ctx, tx)
 	if err != nil {
 		return Applied{}, err
 	}
@@ -306,19 +332,6 @@ func validIDs(ids *[]int64) ([]int64, error) {
 	return out, nil
 }
 
-func existing(ctx context.Context, tx *sql.Tx, id *int64) (int64, error) {
-	v, err := validID(id)
-	if err != nil {
-		return 0, err
-	}
-	var found int64
-	err = tx.QueryRowContext(ctx, "SELECT id FROM items WHERE id = ?", v).Scan(&found)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, ErrNotFound
-	}
-	return found, err
-}
-
 func (s *Store) mutate(ctx context.Context, tx *sql.Tx, op Operation, actor string) (int64, error) {
 	switch op.Type {
 	case "add":
@@ -336,36 +349,62 @@ func (s *Store) mutate(ctx context.Context, tx *sql.Tx, op Operation, actor stri
 		if err != nil {
 			return 0, err
 		}
-		id, err := existing(ctx, tx, op.ItemID)
+		id, err := validID(op.ItemID)
 		if err != nil {
 			return 0, err
 		}
-		_, err = tx.ExecContext(ctx, "UPDATE items SET name = ? WHERE id = ?", name, id)
-		return 0, err
+		res, err := tx.ExecContext(ctx, "UPDATE items SET name = ? WHERE id = ?", name, id)
+		if err != nil {
+			return 0, err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return 0, ErrNotFound
+		}
+		return 0, nil
 	case "set_checked":
 		if op.Checked == nil {
 			return 0, invalid("checked is required")
 		}
-		id, err := existing(ctx, tx, op.ItemID)
+		id, err := validID(op.ItemID)
 		if err != nil {
 			return 0, err
 		}
-		_, err = tx.ExecContext(ctx, "UPDATE items SET checked = ? WHERE id = ?", bool(*op.Checked), id)
-		return 0, err
+		res, err := tx.ExecContext(ctx, "UPDATE items SET checked = ? WHERE id = ?", bool(*op.Checked), id)
+		if err != nil {
+			return 0, err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return 0, ErrNotFound
+		}
+		return 0, nil
 	case "delete":
-		id, err := existing(ctx, tx, op.ItemID)
+		id, err := validID(op.ItemID)
 		if err != nil {
 			return 0, err
 		}
-		_, err = tx.ExecContext(ctx, "DELETE FROM items WHERE id = ?", id)
-		return 0, err
+		res, err := tx.ExecContext(ctx, "DELETE FROM items WHERE id = ?", id)
+		if err != nil {
+			return 0, err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return 0, ErrNotFound
+		}
+		return 0, nil
 	case "delete_items":
 		ids, err := validIDs(op.ItemIDs)
 		if err != nil {
 			return 0, err
 		}
-		for _, id := range ids {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM items WHERE id = ?", id); err != nil {
+		const chunk = 500
+		for start := 0; start < len(ids); start += chunk {
+			part := ids[start:min(start+chunk, len(ids))]
+			args := make([]any, len(part))
+			for i, id := range part {
+				args[i] = id
+			}
+			placeholders := strings.Repeat("?,", len(part))
+			q := "DELETE FROM items WHERE id IN (" + placeholders[:len(placeholders)-1] + ")"
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 				return 0, err
 			}
 		}

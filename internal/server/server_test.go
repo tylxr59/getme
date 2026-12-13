@@ -635,3 +635,48 @@ func TestInputValidation(t *testing.T) {
 		t.Fatalf("unexpected stored text or partial patch: %+v, %v", snap, err)
 	}
 }
+
+func TestGetListConditionalETag(t *testing.T) {
+	h := newHarness(t)
+	token := h.setup("name=Groceries&protect=password&username=alice&password=longenough&confirm=longenough&pebble=on")
+
+	// Auth is still checked before conditional 304 (use a cookieless client).
+	req, _ := http.NewRequest("GET", h.srv.URL+"/api/list", nil)
+	req.Header.Set("If-None-Match", `"rev-0"`)
+	unauthResp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unauthResp.Body.Close()
+	h.expect(unauthResp, 401, "")
+
+	resp, body := h.do("GET", "/api/list", "", "Authorization", "Bearer "+token)
+	h.expect(resp, 200, "")
+	if resp.Header.Get("ETag") != `"rev-0"` {
+		t.Fatalf("got ETag %q, want %q", resp.Header.Get("ETag"), `"rev-0"`)
+	}
+	if !strings.Contains(body, `"revision":0`) {
+		t.Fatalf("unexpected body: %s", body)
+	}
+
+	// Matching ETag returns 304 with empty body.
+	resp, body = h.do("GET", "/api/list", "", "Authorization", "Bearer "+token, "If-None-Match", `"rev-0"`)
+	h.expect(resp, 304, "")
+	if body != "" || resp.Header.Get("ETag") != `"rev-0"` {
+		t.Fatalf("unexpected 304 response: etag=%q body=%q", resp.Header.Get("ETag"), body)
+	}
+
+	// Weak ETag also matches.
+	resp, body = h.do("GET", "/api/list", "", "Authorization", "Bearer "+token, "If-None-Match", `W/"rev-0"`)
+	h.expect(resp, 304, "")
+
+	// After a write, old ETag returns 200 with updated ETag and item.
+	resp, _ = h.do("POST", "/api/items", `{"name":"Milk"}`, "Authorization", "Bearer "+token)
+	h.expect(resp, 201, "")
+
+	resp, body = h.do("GET", "/api/list", "", "Authorization", "Bearer "+token, "If-None-Match", `"rev-0"`)
+	h.expect(resp, 200, "")
+	if resp.Header.Get("ETag") != `"rev-1"` || !strings.Contains(body, "Milk") {
+		t.Fatalf("expected updated list: etag=%q body=%s", resp.Header.Get("ETag"), body)
+	}
+}
